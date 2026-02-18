@@ -8,7 +8,7 @@ in the 2-D DFG benchmark configuration with boundary conditions
     ν ∂u/∂n - pn = 0 on the outlet
 using finite elements.
 """
-
+import numpy as np
 from mpi4py import MPI
 from dolfinx import fem, io
 from dolfinx.fem.petsc import LinearProblem
@@ -34,6 +34,8 @@ V = fem.functionspace(
 )  # the velocity space is vector-valued
 Q = fem.functionspace(domain, ("Lagrange", degree))
 
+# Tracer function space (scalar, same degree as velocity)
+Vc = fem.functionspace(domain, ("Lagrange", degree + 1))
 
 # Variational formulation
 u = TrialFunction(V)
@@ -55,7 +57,13 @@ L = [inner(f, v) * dx, fem.Constant(domain, 0.0) * q * dx]
 def inflow_velocity(x):
     U = 0.3
     return (4.0 * U * x[1] * (0.41 - x[1]) / 0.41**2, 0.0 * x[1])
-
+def inflow_concentration(x):
+    """Tracer concentration at inlet: 1 for |y-0.2| <= 0.05, else 0."""
+    values = np.zeros(x.shape[1])
+    y = x[1]
+    mask = np.abs(y - 0.2) <= 0.05
+    values[mask] = 1.0
+    return values
 
 u_in = fem.Function(V)
 u_in.interpolate(inflow_velocity)

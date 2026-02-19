@@ -145,6 +145,7 @@ bcs_c = [bc_c_inlet]
 problem_c = LinearProblem(
     a_c, L_c, bcs=bcs_c,
     petsc_options={"ksp_type": "preonly", "pc_type": "lu"}
+  petsc_options_prefix="tracer_"
 )
 ch = problem_c.solve()
 ch.name = "Tracer"
@@ -160,7 +161,8 @@ with io.VTXWriter(domain.comm, results_folder / "velocity.bp", [uh]) as vtx:
 
 # Pressure 
 with io.VTXWriter(domain.comm, results_folder / "pressure.bp", [ph]) as vtx:
-    vtx.write(0.0)
+ 
+   vtx.write(0.0)
 
 # Tracer
 with io.VTXWriter(domain.comm, results_folder / "tracer.bp", [ch]) as vtx:

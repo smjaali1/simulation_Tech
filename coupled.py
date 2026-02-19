@@ -9,6 +9,7 @@ in the 2-D DFG benchmark configuration with boundary conditions
 using finite elements.
 """
 import numpy as np
+from ufl import div, dx, grad, inner, TrialFunction, TestFunction, dot
 from mpi4py import MPI
 from dolfinx import fem, io
 from dolfinx.fem.petsc import LinearProblem
@@ -120,14 +121,47 @@ problem = LinearProblem(
 uh, ph = problem.solve()
 uh.name = "Velocity"
 ph.name = "Pressure"
+# ---------- Tracer equation ----------
+# Test and trial functions for tracer
+c = TrialFunction(Vc)
+d = TestFunction(Vc)
 
+# Diffusivity constant
+D_const = fem.Constant(domain, 5e-4)
+
+# Weak form: ∫ (D ∇c·∇d + (u·∇c) d) dx = 0
+a_c = D_const * inner(grad(c), grad(d)) * dx + d * dot(uh, grad(c)) * dx
+L_c = fem.Constant(domain, 0.0) * d * dx
+
+# Boundary condition: inflow concentration
+inlet_facets = facet_tags.find(1)          # same tag as velocity inlet
+c_in = fem.Function(Vc)
+c_in.interpolate(inflow_concentration)
+bc_c_inlet = fem.dirichletbc(c_in, fem.locate_dofs_topological(Vc, 1, inlet_facets))
+
+bcs_c = [bc_c_inlet]
+
+# Solve tracer problem
+problem_c = LinearProblem(
+    a_c, L_c, bcs=bcs_c,
+    petsc_options={"ksp_type": "preonly", "pc_type": "lu"}
+)
+ch = problem_c.solve()
+ch.name = "Tracer"
+
+# Export numerical results
 # Export numerical results
 results_folder = Path("results")
 results_folder.mkdir(exist_ok=True, parents=True)
-filename = results_folder / "stokes"
-with io.VTXWriter(domain.comm, filename.with_suffix(".bp"), [uh]) as vtx:
+
+# Velocity 
+with io.VTXWriter(domain.comm, results_folder / "velocity.bp", [uh]) as vtx:
     vtx.write(0.0)
 
-filename = results_folder / "stokes_pressure"
-with io.VTXWriter(domain.comm, filename.with_suffix(".bp"), [ph]) as vtx:
+# Pressure 
+with io.VTXWriter(domain.comm, results_folder / "pressure.bp", [ph]) as vtx:
+    vtx.write(0.0)
+
+# Tracer
+with io.VTXWriter(domain.comm, results_folder / "tracer.bp", [ch]) as vtx:
     vtx.write(0.0)

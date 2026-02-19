@@ -144,7 +144,7 @@ bcs_c = [bc_c_inlet]
 # Solve tracer problem
 problem_c = LinearProblem(
     a_c, L_c, bcs=bcs_c,
-    petsc_options={"ksp_type": "preonly", "pc_type": "lu"}
+    petsc_options={"ksp_type": "preonly", "pc_type": "lu"},
   petsc_options_prefix="tracer_"
 )
 ch = problem_c.solve()
